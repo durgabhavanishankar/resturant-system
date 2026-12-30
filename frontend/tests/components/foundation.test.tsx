@@ -1,0 +1,14 @@
+import {render,screen,fireEvent,waitFor} from '@testing-library/react';
+import {beforeEach,it,expect,vi} from 'vitest';
+import Header from '@/components/dashboard/Header';
+import SystemHealth from '@/components/dashboard/SystemHealth';
+const {replace,refresh,signOut,getApiHealth,getDatabaseHealth,getCurrentUser}=vi.hoisted(()=>({replace:vi.fn(),refresh:vi.fn(),signOut:vi.fn(),getApiHealth:vi.fn(),getDatabaseHealth:vi.fn(),getCurrentUser:vi.fn()}));
+vi.mock('next/navigation',()=>({useRouter:()=>({replace,refresh})}));
+vi.mock('@/lib/supabase/client',()=>({createClient:()=>({auth:{signOut}})}));
+vi.mock('@/lib/api',()=>({getApiHealth,getDatabaseHealth,getCurrentUser}));
+beforeEach(()=>{vi.resetAllMocks();getApiHealth.mockResolvedValue({status:'healthy'});getDatabaseHealth.mockResolvedValue({status:'connected'});getCurrentUser.mockResolvedValue({authenticated:true});});
+it('logs out locally and redirects',async()=>{signOut.mockResolvedValue({error:null});render(<Header email="test@example.com" onMenuClick={vi.fn()}/>);fireEvent.click(screen.getByRole('button',{name:'Sign out'}));await waitFor(()=>expect(replace).toHaveBeenCalledWith('/login'));expect(signOut).toHaveBeenCalledWith({scope:'local'});expect(refresh).toHaveBeenCalled();});
+it('reports logout failure without redirect',async()=>{signOut.mockResolvedValue({error:new Error('offline')});render(<Header email="" onMenuClick={vi.fn()}/>);fireEvent.click(screen.getByRole('button',{name:'Sign out'}));expect(await screen.findByRole('alert')).toHaveTextContent('Unable to sign out');expect(replace).not.toHaveBeenCalled();});
+it('opens navigation',()=>{const open=vi.fn();render(<Header email="test@example.com" onMenuClick={open}/>);fireEvent.click(screen.getByRole('button',{name:'Open navigation'}));expect(open).toHaveBeenCalledOnce();});
+it('reports healthy services',async()=>{render(<SystemHealth/>);await waitFor(()=>expect(screen.getAllByText('Connected')).toHaveLength(3));});
+it('reports outage and recovers on refresh',async()=>{getApiHealth.mockRejectedValueOnce(new Error('offline'));getDatabaseHealth.mockResolvedValueOnce({status:'unavailable'});getCurrentUser.mockResolvedValueOnce({authenticated:false});render(<SystemHealth/>);await waitFor(()=>expect(screen.getAllByText('Failed')).toHaveLength(3));fireEvent.click(screen.getByRole('button',{name:'Refresh system health'}));await waitFor(()=>expect(screen.getAllByText('Connected')).toHaveLength(3));});

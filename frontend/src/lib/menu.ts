@@ -1,0 +1,12 @@
+import { restaurantApi, root } from './restaurants';
+import { createClient } from './supabase/client';
+export type Row = {id:string; name:string; is_active:boolean; sort_order:number; description?:string|null; price?:string; category_id?:string; is_available?:boolean; dietary_type?:string; allergen_notes?:string|null; min_selections?:number; max_selections?:number; storage_path?:string};
+export type Kind = 'category'|'item'|'variant'|'group'|'option';
+export type Quote = {base_price:string; addons_price:string; unit_price:string; quantity:number; subtotal:string};
+export const menuRoot=(id:string)=>root(id)+'/menu';
+export function permissions(role:string,active:boolean){const edit=['owner','admin','manager'].includes(role);return {view:edit||['kitchen','waiter','cashier','staff'].includes(role),edit:active&&edit,availability:active&&(edit||role==='kitchen')};}
+export const menuApi=<T>(path:string,method='GET',body?:unknown)=>restaurantApi<T>(path,method,body);
+export async function listRows(path:string,images=false):Promise<Row[]>{const result:Row[]=[];for(const active of images?['true']:['true','false']){for(let page=1;page<=10000;page++){const data=await menuApi<{items:Row[];total:number}>(`${path}?page=${page}&limit=100${images?'':`&active=${active}`}`);result.push(...data.items);if(page*100>=data.total||!data.items.length)break;}}return result.sort((a,b)=>a.sort_order-b.sort_order||a.id.localeCompare(b.id));}
+export function price(value:string){if(!/^\d{1,10}(\.\d{1,2})?$/.test(value))throw new Error('Enter a nonnegative price with at most two decimal places.');const [whole,fraction='']=value.split('.');return `${whole}.${fraction.padEnd(2,'0')}`;}
+export function imageCheck(file:File){if(!['image/jpeg','image/png'].includes(file.type)||file.size===0||file.size>5*1024*1024)throw new Error('Select a JPEG or PNG up to 5 MiB.');}
+export async function imageRequest(path:string,file?:File){if(file)imageCheck(file);const {data,error}=await createClient().auth.getSession();if(error||!data.session)throw new Error('Authentication required');const response=await fetch((process.env.NEXT_PUBLIC_API_URL||'http://127.0.0.1:8000/api/v1').replace(/\/$/,'')+path,{method:file?'POST':'GET',headers:{Authorization:`Bearer ${data.session.access_token}`,...(file?{'Content-Type':file.type}:{})},body:file,cache:'no-store',signal:AbortSignal.timeout(30000)});if(!response.ok)throw new Error(`Image request failed (${response.status})`);return file?null:response.blob();}

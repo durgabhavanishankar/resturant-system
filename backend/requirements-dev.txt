@@ -1,0 +1,20 @@
+
+-r requirements.txt
+
+# Automated testing
+pytest==9.2.0
+pytest-asyncio==1.5.0
+pytest-cov==7.1.0
+respx==0.23.1
+
+# TestClient dependency
+httpx2==2.16.2
+
+# Code quality
+ruff==0.17.6
+
+# Dependency security auditing
+pip-audit==2.10.1
+
+# PDF regression testing
+pypdf==6.21.4

@@ -1,0 +1,10 @@
+@media print {
+ body * { visibility: hidden !important; }
+ .billing-final, .billing-final * { visibility: visible !important; }
+ .billing-final { position: absolute; left: 0; top: 0; width: 100%; color: black; border: 0; padding: 2mm; font-size: 10pt; }
+ .billing-paper-58 { width: 54mm; font-size: 8pt; }
+ .billing-paper-80 { width: 76mm; font-size: 9pt; }
+ .billing-final table { font-size: inherit; overflow-wrap: anywhere; }
+ .billing-final .overflow-x-auto { overflow: visible; }
+ .billing-controls, .billing-nonfinal { display: none !important; }
+}

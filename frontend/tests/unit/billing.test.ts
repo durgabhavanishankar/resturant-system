@@ -1,0 +1,3 @@
+import {describe,it,expect} from 'vitest';
+import {allowed,manager,billingRoot,amount} from '@/lib/billing';
+describe('billing helpers',()=>{it.each(['owner','admin','manager'])('manager %s',r=>{expect(manager(r)).toBe(true);expect(allowed(r)).toBe(true)});it('cashier',()=>{expect(allowed('cashier')).toBe(true);expect(manager('cashier')).toBe(false)});it.each(['waiter','kitchen','staff',''])('denied %s',r=>expect(allowed(r)).toBe(false));it('preserves decimal strings',()=>{expect(amount('123.40')).toBe('123.40');expect(amount(null)).toBe('—')});it('encodes tenant',()=>expect(billingRoot('a/b')).toBe('/restaurants/a%2Fb/billing'));});

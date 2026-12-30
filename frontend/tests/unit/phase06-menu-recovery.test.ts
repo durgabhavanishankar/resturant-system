@@ -1,0 +1,12 @@
+import {beforeEach,it,expect,vi} from 'vitest';
+import {listRows,imageRequest,imageCheck} from '@/lib/menu';
+const {api,session}=vi.hoisted(()=>({api:vi.fn(),session:vi.fn()}));
+vi.mock('@/lib/restaurants',()=>({restaurantApi:api,root:(id:string)=>'/restaurants/'+id}));
+vi.mock('@/lib/supabase/client',()=>({createClient:()=>({auth:{getSession:session}})}));
+beforeEach(()=>{api.mockReset();session.mockReset();});
+it('loads active and inactive rows sorted by order then id',async()=>{api.mockResolvedValueOnce({items:[{id:'b',sort_order:2},{id:'z',sort_order:1}],total:2}).mockResolvedValueOnce({items:[{id:'a',sort_order:2}],total:1});expect((await listRows('/items')).map(r=>r.id)).toEqual(['z','a','b']);expect(api).toHaveBeenCalledWith('/items?page=1&limit=100&active=false','GET',undefined);});
+it('paginates image rows without active filter',async()=>{api.mockResolvedValueOnce({items:[{id:'a',sort_order:0}],total:101}).mockResolvedValueOnce({items:[{id:'b',sort_order:1}],total:101});expect(await listRows('/images',true)).toHaveLength(2);expect(api).toHaveBeenLastCalledWith('/images?page=2&limit=100','GET',undefined);});
+it('rejects empty image',()=>expect(()=>imageCheck(new File([],'a.png',{type:'image/png'}))).toThrow());
+it('rejects missing session',async()=>{session.mockResolvedValue({data:{session:null},error:null});await expect(imageRequest('/images')).rejects.toThrow('Authentication required');});
+it('downloads authenticated image',async()=>{session.mockResolvedValue({data:{session:{access_token:'test'}},error:null});const blob=new Blob(['x']);const fetcher=vi.fn().mockResolvedValue({ok:true,blob:async()=>blob});vi.stubGlobal('fetch',fetcher);expect(await imageRequest('/images')).toBe(blob);expect(fetcher).toHaveBeenCalledWith(expect.stringContaining('/images'),expect.objectContaining({method:'GET',headers:{Authorization:'Bearer test'}}));});
+it('reports failed image upload',async()=>{session.mockResolvedValue({data:{session:{access_token:'test'}},error:null});vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:false,status:403}));await expect(imageRequest('/images',new File(['x'],'a.png',{type:'image/png'}))).rejects.toThrow('403');});

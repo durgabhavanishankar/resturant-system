@@ -1,0 +1,26 @@
+
+# Web framework
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+
+# Database and migrations
+SQLAlchemy[asyncio]==2.1.9
+asyncpg==0.32.0
+alembic==1.20.1
+
+# Configuration and validation
+pydantic==2.14.4
+pydantic-settings==2.16.3
+python-dotenv==1.2.4
+
+# Authentication and HTTP communication
+httpx==0.28.1
+
+# Reusable schema validation
+email-validator==2.4.0
+pycountry==26.2.16
+tzdata==2026.6
+phonenumbers==9.0.44
+
+# Invoice rendering
+reportlab>=4.2,<5

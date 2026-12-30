@@ -1,0 +1,77 @@
+# Test and coverage artifacts
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.json
+coverage.xml
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Ruff cache
+.ruff_cache/
+
+# Production verification environment
+.venv-production/
+
+# Dependency backups
+requirements-backup.txt
+requirements-dev-backup.txt
+requirements-audit.txt
+
+# Security audit reports
+audit-reports/
+
+# Temporary dependency verification environment
+/.venv-lock-test/
+
+# Production backend verification reports
+/production-reports/
+# Backend environment protection
+/.env
+/.env.*
+!/.env.example
+
+
+# Environment files
+
+/.env
+/.env.*
+!/.env.example
+
+# Python environments
+
+.venv/
+.venv-production/
+.venv-lock-test/
+
+# Generated Python files
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Coverage
+
+.coverage
+.coverage.*
+coverage.json
+coverage.xml
+htmlcov/
+
+# Reports
+
+audit-reports/
+migration-reports/
+production-reports/
+security-reports/
+
+# Temporary files
+
+requirements-backup.txt
+requirements-dev-backup.txt
+requirements-audit.txt
+*.log

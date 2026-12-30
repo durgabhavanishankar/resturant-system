@@ -1,0 +1,11 @@
+import {it,expect,vi,beforeEach} from 'vitest';
+import {request} from '@/lib/api';
+const {getSession}=vi.hoisted(()=>({getSession:vi.fn()}));
+vi.mock('@/lib/supabase/client',()=>({createClient:()=>({auth:{getSession}})}));
+const fetchMock=vi.fn();
+beforeEach(()=>{fetchMock.mockReset();getSession.mockReset();vi.stubGlobal('fetch',fetchMock);});
+it('sends authenticated JSON',async()=>{getSession.mockResolvedValue({data:{session:{access_token:'fake-test-token'}},error:null});fetchMock.mockResolvedValue(new Response('{"ok":true}'));expect(await request('/restaurants',{method:'POST',body:'{}'},true)).toEqual({ok:true});const options=fetchMock.mock.calls[0][1] as RequestInit;const h=new Headers(options.headers);expect(h.get('Authorization')).toBe('Bearer fake-test-token');expect(h.get('Content-Type')).toBe('application/json');expect(options.cache).toBe('no-store');});
+it('rejects missing session before fetch',async()=>{getSession.mockResolvedValue({data:{session:null},error:null});await expect(request('/restaurants',{},true)).rejects.toMatchObject({status:401});expect(fetchMock).not.toHaveBeenCalled();});
+it('does not authenticate public health',async()=>{fetchMock.mockResolvedValue(new Response('{}'));await request('/health');expect(getSession).not.toHaveBeenCalled();});
+it.each([403,404,409,422,503])('preserves HTTP %s',async status=>{fetchMock.mockResolvedValue(new Response('{"detail":"Rejected"}',{status}));await expect(request('/test')).rejects.toMatchObject({status,message:'Rejected'});});
+it('handles network failure',async()=>{fetchMock.mockRejectedValue(new Error('offline'));await expect(request('/test')).rejects.toMatchObject({status:503});});

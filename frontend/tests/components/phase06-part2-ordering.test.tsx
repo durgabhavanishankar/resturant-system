@@ -1,0 +1,14 @@
+import {render,screen,fireEvent,waitFor} from '@testing-library/react';
+import {beforeEach,it,expect,vi} from 'vitest';
+import OrderingMenu from '@/components/ordering/OrderingMenu';
+const {request,cart}=vi.hoisted(()=>({request:vi.fn(),cart:vi.fn()}));
+vi.mock('@/lib/api',()=>({request}));
+vi.mock('@/components/public-menu/Menu',()=>({default:()=>null}));
+vi.mock('@/components/ordering/Cart',()=>({default:(props:unknown)=>{cart(props);return null}}));
+const root='/public/tables/qr/menu';
+const detail={id:'i1',name:'Rice',variants:[{id:'v1',name:'Large'}],groups:[{id:'g1',name:'Extras',min_selections:0,max_selections:2,options:[{id:'o1',name:'Sauce'}]}]};
+beforeEach(()=>{request.mockReset();cart.mockClear();request.mockImplementation(async(p:string)=>({data:p.includes('?')?{items:[{id:'i1',name:'Rice'}]}:detail}));});
+it('passes selected variant options and quantity to cart and removes option',async()=>{render(<OrderingMenu token="qr"/>);fireEvent.click(screen.getByText('Load ordering items'));await screen.findByRole('option',{name:'Rice'});fireEvent.change(screen.getByLabelText('Choose item'),{target:{value:'i1'}});await screen.findByLabelText('Variant');fireEvent.change(screen.getByLabelText('Variant'),{target:{value:'v1'}});fireEvent.click(screen.getByLabelText('Sauce'));fireEvent.change(screen.getByLabelText('Quantity'),{target:{value:'3'}});expect(cart).toHaveBeenLastCalledWith({token:'qr',selection:{menu_item_id:'i1',variant_id:'v1',option_ids:['o1'],quantity:3}});fireEvent.click(screen.getByLabelText('Sauce'));expect(cart).toHaveBeenLastCalledWith({token:'qr',selection:{menu_item_id:'i1',variant_id:'v1',option_ids:[],quantity:3}});});
+it('navigates ordering pages',async()=>{render(<OrderingMenu token="qr"/>);expect(screen.getByText('Previous')).toBeDisabled();fireEvent.click(screen.getByText('Next'));await waitFor(()=>expect(screen.getByText('Previous')).toBeEnabled());expect(request).toHaveBeenCalledWith(root+'/items?page=2&limit=20');fireEvent.click(screen.getByText('Previous'));await waitFor(()=>expect(screen.getByText('Previous')).toBeDisabled());});
+it('reports list failure',async()=>{request.mockRejectedValueOnce(new Error('offline'));render(<OrderingMenu token="qr"/>);fireEvent.click(screen.getByText('Load ordering items'));expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load ordering items');});
+it('reports unavailable detail',async()=>{render(<OrderingMenu token="qr"/>);fireEvent.click(screen.getByText('Load ordering items'));await screen.findByRole('option',{name:'Rice'});request.mockRejectedValueOnce(new Error('gone'));fireEvent.change(screen.getByLabelText('Choose item'),{target:{value:'i1'}});expect(await screen.findByRole('alert')).toHaveTextContent('Item unavailable');});

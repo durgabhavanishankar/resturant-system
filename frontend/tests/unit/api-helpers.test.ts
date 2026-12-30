@@ -1,0 +1,10 @@
+import {beforeEach,it,expect,vi} from 'vitest';
+import {getApiHealth,getDatabaseHealth,getCurrentUser,request} from '@/lib/api';
+const {getSession}=vi.hoisted(()=>({getSession:vi.fn()}));
+vi.mock('@/lib/supabase/client',()=>({createClient:()=>({auth:{getSession}})}));
+const fetchMock=vi.fn();
+beforeEach(()=>{fetchMock.mockReset();getSession.mockReset();vi.stubGlobal('fetch',fetchMock);fetchMock.mockImplementation(async()=>new Response('{}'));});
+it('calls both public health endpoints',async()=>{await getApiHealth();await getDatabaseHealth();expect(fetchMock.mock.calls[0][0]).toMatch(/\/health$/);expect(fetchMock.mock.calls[1][0]).toMatch(/\/health\/database$/);expect(getSession).not.toHaveBeenCalled();});
+it('authenticates current user request',async()=>{getSession.mockResolvedValue({data:{session:{access_token:'fake'}},error:null});await getCurrentUser();expect(fetchMock.mock.calls[0][0]).toMatch(/\/auth\/me$/);expect(new Headers(fetchMock.mock.calls[0][1].headers).get('Authorization')).toBe('Bearer fake');});
+it('rejects auth provider error',async()=>{getSession.mockResolvedValue({data:{session:null},error:new Error('offline')});await expect(getCurrentUser()).rejects.toMatchObject({status:401});expect(fetchMock).not.toHaveBeenCalled();});
+it('handles non-JSON HTTP error',async()=>{fetchMock.mockResolvedValueOnce(new Response('bad gateway',{status:502}));await expect(request('/test')).rejects.toMatchObject({status:502,message:'API request failed (502)'});});

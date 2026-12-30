@@ -1,0 +1,18 @@
+import {it,expect,vi,beforeEach} from 'vitest';
+import {unzipSync,strFromU8} from 'fflate';
+import {path,csvExport} from '@/lib/analytics';
+import {allRows,workbook,pdf,exportReport} from '@/lib/analytics-export';
+const {billing,download,session}=vi.hoisted(()=>({billing:vi.fn(),download:vi.fn(),session:vi.fn()}));
+vi.mock('@/lib/billing',()=>({billing}));
+vi.mock('@/lib/finance',()=>({download}));
+vi.mock('@/lib/supabase/client',()=>({createClient:()=>({auth:{getSession:session}})}));
+beforeEach(()=>{billing.mockReset();download.mockReset();session.mockReset();session.mockResolvedValue({data:{session:{access_token:'test'}},error:null});});
+it('rejects missing tenant and malformed dates',()=>{for(const args of [['','2026-01-01','2026-01-02'],['r','bad','2026-01-02'],['r','2026-01-01','bad'],['r','2026-99-01','2026-01-02']])expect(()=>path(args[0],'sales',args[1],args[2])).toThrow();});
+it('downloads authenticated CSV',async()=>{const f=vi.fn().mockResolvedValue(new Response('amount\n1',{headers:{'content-type':'text/csv'}}));vi.stubGlobal('fetch',f);await csvExport('/report','sales');expect(f).toHaveBeenCalledWith(expect.stringContaining('/report'),expect.objectContaining({headers:{Authorization:'Bearer test',Accept:'text/csv'}}));expect(download).toHaveBeenCalledWith(expect.anything(),'sales.csv');});
+it('rejects missing session and authentication errors',async()=>{session.mockResolvedValueOnce({data:{session:null},error:null}).mockResolvedValueOnce({data:{session:null},error:new Error('bad')});await expect(csvExport('/report','x')).rejects.toThrow('Authentication required');await expect(csvExport('/report','x')).rejects.toThrow('Authentication required');});
+it('rejects failed or non CSV responses',async()=>{vi.stubGlobal('fetch',vi.fn().mockResolvedValueOnce(new Response('',{status:403})).mockResolvedValueOnce(new Response('html')));await expect(csvExport('/report','x')).rejects.toThrow('403');await expect(csvExport('/report','x')).rejects.toThrow('200');expect(download).not.toHaveBeenCalled();});
+it('fetches all pages with tenant and offset',async()=>{billing.mockResolvedValueOnce({items:[{amount:'1'}],has_more:true}).mockResolvedValueOnce({items:[{amount:'2'}],has_more:false});expect(await allRows('r','sales','2026-01-01','2026-01-02','day')).toEqual([{amount:'1'},{amount:'2'}]);expect(billing.mock.calls[1][0]).toContain('offset=50');});
+it('rejects overview, invalid responses and oversized exports',async()=>{await expect(allRows('r','overview','2026-01-01','2026-01-02','day')).rejects.toThrow('Select');billing.mockResolvedValueOnce({});await expect(allRows('r','sales','2026-01-01','2026-01-02','day')).rejects.toThrow('Invalid');billing.mockResolvedValue({items:[],has_more:true});await expect(allRows('r','sales','2026-01-01','2026-01-02','day')).rejects.toThrow('10000');});
+it('writes escaped inline text and exact decimal into OOXML',async()=>{const files=unzipSync(new Uint8Array(await workbook([{amount:'100.0100',name:'=1+1<&',missing:null}], 'Sales')));const xml=strFromU8(files['xl/worksheets/sheet1.xml']);expect(xml).toContain('100.0100');expect(xml).toContain('=1+1&lt;&amp;');expect(xml).toContain('inlineStr');expect(xml).not.toContain('<f>');expect(files['xl/workbook.xml']).toBeDefined();});
+it('generates empty and multipage PDF',()=>{expect(pdf([],'Empty').getNumberOfPages()).toBe(1);expect(pdf(Array.from({length:100},()=>({name:'long record',amount:'1'})),'Sales').getNumberOfPages()).toBeGreaterThan(1);});
+it('downloads both native formats',async()=>{await exportReport([{amount:'1'}],'Sales','xlsx','sales');await exportReport([{amount:'1'}],'Sales','pdf','sales');expect(download.mock.calls.map(c=>c[1])).toEqual(['sales.xlsx','sales.pdf']);});

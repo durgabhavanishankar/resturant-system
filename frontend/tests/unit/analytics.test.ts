@@ -1,0 +1,3 @@
+import {describe,it,expect} from 'vitest';
+import {path,reports} from '@/lib/analytics';
+describe('analytics contract',()=>{it('covers all reports',()=>expect(reports.length).toBe(15));it('encodes tenant and dates',()=>expect(path('a/b','sales','2026-01-01','2026-01-02',50,'day')).toContain('/a%2Fb/analytics/sales?'));it('rejects reversed dates',()=>expect(()=>path('a','orders','2026-02-01','2026-01-01')).toThrow());it('rejects oversized ranges',()=>expect(()=>path('a','orders','2024-01-01','2026-01-01')).toThrow());it('limits grain to sales',()=>expect(path('a','orders','2026-01-01','2026-01-01',0,'day')).toContain('grain=total'));});
